@@ -33,18 +33,12 @@ interface SyncSource {
   description: string;
 }
 
+// Only the rollup is left (2026-12-06). Every other source read the game's gateway, which has
+// refused unsigned calls since 2026-11-28 and whose signature cannot be minted here; their
+// Function triggers were removed, so a button for them would only ever answer 404. Matches,
+// roster and honors now arrive through the capture import (tools/Wwm.CaptureDecode import-gvg).
 const SYNC_SOURCES: SyncSource[] = [
-  { key: 'guild', label: 'Guild', description: 'The usual guild sweep: our roster and the unsigned boards.' },
-  { key: 'our-guild', label: 'Our guild', description: 'GameVN and GVN2 identity and roster only.' },
-  { key: 'opponent-guilds', label: 'Opponent guilds', description: 'Every tracked opponent guild.' },
-  { key: 'opponent-names', label: 'Opponent names', description: 'Resolve opponent guild names to UIDs.' },
-  { key: 'guild-honors', label: 'Guild honors', description: "This week's honor holders (homepage, /gvn)." },
-  { key: 'guild-prosperity', label: 'Prosperity board', description: 'Our prosperity standing.' },
-  { key: 'guild-war-ranked', label: 'Guild War — Ranked', description: 'Our ranked Guild War standing.' },
-  { key: 'guild-war-league', label: 'Guild War — League', description: 'The league table.' },
-  { key: 'guild-boards', label: 'Guild boards', description: 'Every guild leaderboard at once.' },
   { key: 'gvg-member-stats', label: 'GvG member stats', description: 'Rebuild the /gvgstats rollup from recorded matches.' },
-  { key: 'all', label: 'Everything', description: 'Every source above in one run. Slow — use sparingly.' },
 ];
 
 interface RunOutcome {
