@@ -31,7 +31,6 @@ import {
   BoxId,
   DropTarget,
   FORMATION_BOXES,
-  FormationBox,
   FormationLayout,
   FormationPlans,
   FormationPool,
@@ -46,8 +45,6 @@ import {
   presetPlans,
   taskOption,
 } from './gvg-formation.models';
-
-type Side = FormationBox['side'];
 
 /** The open cell dropdown: which seat, which column, and where on screen to draw it. */
 interface CellMenu {
@@ -70,9 +67,9 @@ const ERROR_TEXT: Record<string, string> = {
 
 /**
  * "Form GvG Team": the commander drags the people who said yes (or everyone, when no match is
- * coming) into six boxes of six — three Công, three Thủ, a tab each — gives every seat its build for
- * Trụ / Ngỗng / Cây and its job for Rừng / Boss 25 / Boss 15, saves it for every commander to share,
- * and copies or posts the picture of the open tab.
+ * coming) into six boxes of six — Công in the left column, Thủ in the right — gives every seat its
+ * build for Trụ / Ngỗng / Cây and its job for Rừng / Boss 25 / Boss 15, saves it for every commander
+ * to share, and copies or posts the picture.
  */
 @Component({
   selector: 'app-gvg-formation-modal',
@@ -99,10 +96,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   readonly closed = output<void>();
 
-  readonly sides: readonly { id: Side; label: string }[] = [
-    { id: 'cong', label: 'Công' },
-    { id: 'thu', label: 'Thủ' },
-  ];
+  readonly boxes = FORMATION_BOXES;
   readonly buildPhases = BUILD_PHASES;
   readonly taskPhases = TASK_PHASES;
   readonly phaseIndexes = [0, 1, 2];
@@ -114,8 +108,6 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   readonly pool = signal<FormationPool | null>(null);
   readonly layout = signal<FormationLayout>(emptyLayout());
   readonly plans = signal<FormationPlans>(presetPlans());
-  readonly side = signal<Side>('cong');
-  readonly boxes = computed(() => FORMATION_BOXES.filter((b) => b.side === this.side()));
   readonly filter = signal('');
   readonly unregisteredOpen = signal(false);
   readonly declinedOpen = signal(false);
@@ -184,8 +176,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   readonly shotTitle = computed(() => {
     const ev = this.pool()?.event;
-    const side = this.sides.find((s) => s.id === this.side())!.label;
-    return ev ? `Đội hình ${side} · ${ev.title}` : `Đội hình GvG · ${side}`;
+    return ev ? `Đội hình GvG · ${ev.title}` : 'Đội hình GvG';
   });
 
   async ngOnInit(): Promise<void> {
@@ -385,11 +376,6 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     const rows = [...all[box]];
     rows[idx] = plan;
     this.plans.set({ ...all, [box]: rows });
-  }
-
-  selectSide(side: Side): void {
-    this.side.set(side);
-    this.closeMenu();
   }
 
   // ── Save ─────────────────────────────────────────────────────────────────────────────────────

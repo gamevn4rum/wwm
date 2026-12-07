@@ -83,23 +83,14 @@
           <p class="gf-note">{{ note() }}</p>
         }
 
-        <!-- ── Công / Thủ tabs ───────────────────────────────────────────────────── -->
-        <div class="gf-tabs" role="tablist">
-          @for (s of sides; track s.id) {
-            <button type="button" role="tab" class="gf-tab" [class]="'gf-tab side-' + s.id"
-                    [class.on]="side() === s.id" [attr.aria-selected]="side() === s.id"
-                    (click)="selectSide(s.id)">{{ s.label }}</button>
-          }
-        </div>
-
-        <!-- ── Boxes of the open tab (this block is what Copy / Share photograph) ─── -->
+        <!-- ── Boxes: Công left, Thủ right (this block is what Copy / Share photograph) -->
         <section id="gvg-formation-shot" class="gf-shot">
           <div class="gf-shot-title">
             <strong>{{ shotTitle() }}</strong>
             @if (startText()) { <span>{{ startText() }}</span> }
           </div>
           <div class="gf-boxes">
-            @for (box of boxes(); track box.id) {
+            @for (box of boxes; track box.id) {
               <div class="gf-box" [class]="'gf-box side-' + box.side">
                 <div class="gf-row gf-box-head">
                   <span class="gf-label">{{ box.label }}</span>

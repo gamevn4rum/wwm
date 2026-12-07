@@ -23,7 +23,8 @@ $thu: #4f6684;
   border: 2px solid $slate;
   border-radius: var(--radius-lg, 20px);
   width: 100%;
-  max-width: 860px;
+  // Two columns of boxes, each name column about a third of what one full-width box gave it.
+  max-width: 1100px;
   max-height: calc(100dvh - 2rem);
   display: flex;
   flex-direction: column;
@@ -184,38 +185,22 @@ $thu: #4f6684;
   span { font: 600 0.9rem Inter, sans-serif; color: #e6edf6; }
 }
 
-// ── Tabs ───────────────────────────────────────────────────────────────────────
-.gf-tabs {
-  display: flex;
-  gap: 0.4rem;
-  margin: 0.6rem 0 0.6rem;
-}
-
-.gf-tab {
-  --band: #{$slate};
-  flex: 1;
-  border: 2px solid var(--band);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--band);
-  font: 700 0.95rem Inter, sans-serif;
-  letter-spacing: 0.04em;
-  padding: 0.35rem 0;
-  cursor: pointer;
-
-  &.side-cong { --band: #{$cong}; }
-  &.side-thu { --band: #{$thu}; }
-  &:hover:not(.on) { background: color-mix(in srgb, var(--band) 10%, #fff); }
-  &.on { background: var(--band); color: #fff; }
-}
-
 // ── Boxes ──────────────────────────────────────────────────────────────────────
-// One side's three boxes, stacked like the commanders' sheet: each a table whose head row names
-// the build phases (Trụ, Ngỗng, Cây) and then the task phases (Rừng, Boss 25, Boss 15).
+// Công 1–3 down the left, Thủ 1–3 down the right, each box a table like the commanders' sheet: a
+// head row naming the build phases (Trụ, Ngỗng, Cây) and then the task phases (Rừng, Boss 25, Boss 15).
 .gf-boxes {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  // Each box as tall as its own rows, so the picture does not keep the space of trimmed ones.
+  align-items: start;
   gap: 0.7rem;
+}
+
+// Too narrow for two: one column, Công then Thủ.
+@media (max-width: 1000px) {
+  .gf-boxes { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
 }
 
 .gf-box {
