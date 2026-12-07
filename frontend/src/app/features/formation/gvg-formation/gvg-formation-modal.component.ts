@@ -171,11 +171,20 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     );
   });
 
+  /** The event's title as the form shows it: an RSVP post is named "Điểm danh … | <the match>",
+   *  and the roll-call half before the bar is the post's business, not the formation's. Nothing
+   *  after the bar means nothing to show: the slot and the date already say which match it is. */
+  readonly matchTitle = computed(() => {
+    const title = this.pool()?.event?.title?.trim() ?? '';
+    const bar = title.indexOf('|');
+    return bar >= 0 ? title.slice(bar + 1).trim() : title;
+  });
+
   readonly headline = computed(() => {
     const ev = this.pool()?.event;
     if (!ev) return 'Tất cả thành viên';
     const slot = this.slotLabel();
-    return slot ? `RSVP Có · ${slot} · ${ev.title}` : `RSVP Có · ${ev.title}`;
+    return ['RSVP Có', slot, this.matchTitle()].filter(Boolean).join(' · ');
   });
 
   /** "Thứ Bảy, 26/10 20:00" in Vietnam time, whatever the commander's own zone is. A GvG night says
@@ -199,7 +208,8 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     const ev = this.pool()?.event;
     const slot = this.slotLabel();
     if (!ev) return 'Đội hình GvG';
-    return slot ? `Đội hình GvG ${slot} · ${ev.title}` : `Đội hình GvG · ${ev.title}`;
+    const head = slot ? `Đội hình GvG ${slot}` : 'Đội hình GvG';
+    return [head, this.matchTitle()].filter(Boolean).join(' · ');
   });
 
   async ngOnInit(): Promise<void> {
@@ -584,7 +594,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     try {
       const blob = await this.capture();
       if (!blob) throw new Error('empty');
-      const title = [this.pool()?.event?.title, this.slotLabel()].filter(Boolean).join(' · ');
+      const title = [this.matchTitle(), this.slotLabel()].filter(Boolean).join(' · ');
       await firstValueFrom(this.service.share(blob, channelId, title));
       const name = this.channels().find((c) => c.id === channelId)?.name;
       this.shareState.set('done');
