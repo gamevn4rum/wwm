@@ -19,9 +19,10 @@ const CHANNEL_KEY = 'gv_gvg_share_channel';
 export class GvgFormationService {
   private readonly http = inject(HttpClient);
 
-  /** `eventId` names the match to form for; without one the API picks the next one itself. */
-  getPool(eventId?: string | null): Observable<FormationPool> {
-    const query = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+  /** `eventId` names the match to form for; without one the API picks the next one itself. `slot`
+   *  picks a GvG night's time slot; without one the API takes the first. */
+  getPool(eventId?: string | null, slot?: string | null): Observable<FormationPool> {
+    const query = toQuery(eventId, slot);
     return this.http.get<FormationPool>(apiUrl(`/commander/gvg/formation-pool${query}`));
   }
 
@@ -40,8 +41,8 @@ export class GvgFormationService {
   /** The shared formation for a match, or null when nobody has saved one. When that match has none
    *  yet the API hands back the most recently saved of any match, flagged `inherited`. Anything the
    *  server sent that is not a valid slot, path or task is dropped rather than trusted. */
-  async loadSaved(eventId: string | null): Promise<SavedFormation | null> {
-    const query = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+  async loadSaved(eventId: string | null, slot: string | null): Promise<SavedFormation | null> {
+    const query = toQuery(eventId, slot);
     const res = await firstValueFrom(
       this.http.get<{ formation: SavedFormationDto | null }>(apiUrl(`/commander/gvg/formation${query}`)),
     );
@@ -65,10 +66,21 @@ export class GvgFormationService {
     };
   }
 
-  /** Overwrites the shared formation of this match (`null` = the no-event, whole-roster one). */
-  saveFormation(eventId: string | null, layout: FormationLayout, plans: FormationPlans): Promise<unknown> {
+  /** Overwrites the shared formation of this match (`null` = the no-event, whole-roster one) — of
+   *  its time slot, for a GvG night. */
+  saveFormation(
+    eventId: string | null,
+    slot: string | null,
+    layout: FormationLayout,
+    plans: FormationPlans,
+  ): Promise<unknown> {
     return firstValueFrom(
-      this.http.put(apiUrl('/commander/gvg/formation'), { eventId: eventId ?? '', boxes: layout, plans }),
+      this.http.put(apiUrl('/commander/gvg/formation'), {
+        eventId: eventId ?? '',
+        slot: slot ?? '',
+        boxes: layout,
+        plans,
+      }),
     );
   }
 
@@ -79,6 +91,14 @@ export class GvgFormationService {
   saveChannelId(id: string): void {
     try { localStorage.setItem(CHANNEL_KEY, id); } catch { /* a convenience only */ }
   }
+}
+
+function toQuery(eventId: string | null | undefined, slot: string | null | undefined): string {
+  const params = new URLSearchParams();
+  if (eventId) params.set('eventId', eventId);
+  if (slot) params.set('slot', slot);
+  const query = params.toString();
+  return query ? `?${query}` : '';
 }
 
 /** The seats' plans as saved, or null when the save has none — one from before seats had plans held

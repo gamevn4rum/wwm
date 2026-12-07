@@ -41,12 +41,22 @@ export interface FormationEvent {
   startsAtUtc: string | null;
 }
 
+/** One of a GvG night's time slots, as the RSVP asks it. */
+export interface GvgSlot {
+  id: string;
+  label: string;
+}
+
 /** `event` is null when there is no upcoming GvG/Event: `roster` then holds everyone. With an event,
  *  `unregistered` (roster members who answered neither Có nor Không) and `declined` (Không) are the
- *  reserves a commander can still pull in. */
+ *  reserves a commander can still pull in. A GvG also carries its time `slots` and the one this pool
+ *  is for: `going` is who can make it, `otherSlot` who said Có only to the other. */
 export interface FormationPool {
   event: FormationEvent | null;
+  slots?: GvgSlot[] | null;
+  slot?: string | null;
   going: PoolMember[];
+  otherSlot?: PoolMember[];
   unregistered?: PoolMember[];
   declined?: PoolMember[];
   roster: PoolMember[];
@@ -86,13 +96,15 @@ export type TaskId = 'far' | 'near' | 'boss' | 'ambu' | 'tree' | 'flex';
 export interface TaskOption {
   id: TaskId;
   label: string;
+  /** Drawn in the cell instead of the label. */
+  face?: string;
 }
 
 const TASK: Record<TaskId, TaskOption> = {
   far: { id: 'far', label: 'Xa' },
   near: { id: 'near', label: 'Gần' },
   boss: { id: 'boss', label: 'Boss' },
-  ambu: { id: 'ambu', label: 'Ambu' },
+  ambu: { id: 'ambu', label: 'Ambu', face: '❌' },
   tree: { id: 'tree', label: 'Cây' },
   flex: { id: 'flex', label: 'flex' },
 };

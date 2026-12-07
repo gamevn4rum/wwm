@@ -111,6 +111,10 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   readonly filter = signal('');
   readonly unregisteredOpen = signal(false);
   readonly declinedOpen = signal(false);
+  readonly otherSlotOpen = signal(false);
+  /** A GvG night's time slot this formation is for; null for anything else. */
+  readonly slot = signal<string | null>(null);
+  readonly switchingSlot = signal(false);
   readonly hover = signal<string | null>(null);
   readonly cellMenu = signal<CellMenu | null>(null);
   readonly note = signal<string | null>(null);
@@ -126,12 +130,22 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   readonly saving = signal(false);
 
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The board as last loaded or saved, to tell whether switching slot would lose anything. */
+  private snapshot = '';
 
   /** Every member that can be placed, by key. */
   private readonly byKey = computed(() => {
     const map = new Map<string, PoolMember>();
     const p = this.pool();
-    if (p) for (const m of [...p.going, ...(p.unregistered ?? []), ...(p.declined ?? []), ...p.roster]) map.set(m.key, m);
+    if (p)
+      for (const m of [
+        ...p.going,
+        ...(p.otherSlot ?? []),
+        ...(p.unregistered ?? []),
+        ...(p.declined ?? []),
+        ...p.roster,
+      ])
+        map.set(m.key, m);
     return map;
   });
 
@@ -145,6 +159,11 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   readonly going = computed(() => this.unplaced(this.pool()?.going ?? []));
   readonly unregistered = computed(() => this.unplaced(this.pool()?.unregistered ?? []));
   readonly declined = computed(() => this.unplaced(this.pool()?.declined ?? []));
+  readonly otherSlot = computed(() => this.unplaced(this.pool()?.otherSlot ?? []));
+  readonly slots = computed(() => this.pool()?.slots ?? []);
+  readonly slotLabel = computed(
+    () => this.slots().find((s) => s.id === this.slot())?.label ?? null,
+  );
   readonly everyone = computed(() => {
     const q = this.filter().trim().toLowerCase();
     return this.unplaced(this.pool()?.roster ?? []).filter(
@@ -155,28 +174,32 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   readonly headline = computed(() => {
     const ev = this.pool()?.event;
     if (!ev) return 'Tất cả thành viên';
-    return `RSVP Có · ${ev.title}`;
+    const slot = this.slotLabel();
+    return slot ? `RSVP Có · ${slot} · ${ev.title}` : `RSVP Có · ${ev.title}`;
   });
 
-  /** "Thứ Bảy, 26/10 20:00" in Vietnam time, whatever the commander's own zone is. */
+  /** "Thứ Bảy, 26/10 20:00" in Vietnam time, whatever the commander's own zone is. A GvG night says
+   *  the day and the chosen slot instead of the post's start time, which is neither slot's. */
   readonly startText = computed(() => {
     const iso = this.pool()?.event?.startsAtUtc;
     if (!iso) return '';
     const utc = /[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`;
-    return new Intl.DateTimeFormat('vi-VN', {
+    const slot = this.slotLabel();
+    const text = new Intl.DateTimeFormat('vi-VN', {
       timeZone: 'Asia/Ho_Chi_Minh',
       weekday: 'long',
       day: '2-digit',
       month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
+      ...(slot ? {} : { hour: '2-digit', minute: '2-digit', hour12: false }),
     }).format(new Date(utc));
+    return slot ? `${text} · ${slot}` : text;
   });
 
   readonly shotTitle = computed(() => {
     const ev = this.pool()?.event;
-    return ev ? `Đội hình GvG · ${ev.title}` : 'Đội hình GvG';
+    const slot = this.slotLabel();
+    if (!ev) return 'Đội hình GvG';
+    return slot ? `Đội hình GvG ${slot} · ${ev.title}` : `Đội hình GvG · ${ev.title}`;
   });
 
   async ngOnInit(): Promise<void> {
@@ -192,9 +215,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
       .catch(() => this.channels.set([]));
 
     try {
-      const pool = await firstValueFrom(this.service.getPool(this.eventId()));
-      this.pool.set(pool);
-      await this.restoreSaved();
+      await this.loadSlot(null);
     } catch (err) {
       this.loadError.set(
         err instanceof HttpErrorResponse && err.status === 403
@@ -204,6 +225,39 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Loads the pool and the saved board of one time slot (null = whichever the API starts with). */
+  private async loadSlot(slot: string | null): Promise<void> {
+    const pool = await firstValueFrom(this.service.getPool(this.eventId(), slot));
+    this.pool.set(pool);
+    this.slot.set(pool.slot ?? null);
+    this.layout.set(emptyLayout());
+    this.plans.set(presetPlans());
+    this.note.set(null);
+    await this.restoreSaved();
+    this.snapshot = this.boardText();
+  }
+
+  /** Each slot is its own match with its own formation: switching loads that one. Unsaved changes
+   *  to the board on screen are asked about first. */
+  async selectSlot(id: string): Promise<void> {
+    if (id === this.slot() || this.switchingSlot()) return;
+    if (this.boardText() !== this.snapshot && !confirm('Đội hình khung giờ này chưa lưu. Vẫn chuyển?'))
+      return;
+    this.closeMenu();
+    this.switchingSlot.set(true);
+    try {
+      await this.loadSlot(id);
+    } catch {
+      this.note.set('Không tải được khung giờ này.');
+    } finally {
+      this.switchingSlot.set(false);
+    }
+  }
+
+  private boardText(): string {
+    return JSON.stringify([this.layout(), this.plans()]);
   }
 
   ngOnDestroy(): void {
@@ -388,9 +442,11 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     try {
       await this.service.saveFormation(
         this.pool()?.event?.eventId ?? null,
+        this.slot(),
         this.layout(),
         this.plans(),
       );
+      this.snapshot = this.boardText();
       this.saveText.set('Đã lưu cho cả đội');
     } catch {
       this.saveText.set('Không lưu được');
@@ -408,7 +464,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   private async restoreSaved(): Promise<void> {
     let saved;
     try {
-      saved = await this.service.loadSaved(this.pool()?.event?.eventId ?? null);
+      saved = await this.service.loadSaved(this.pool()?.event?.eventId ?? null, this.slot());
     } catch {
       this.note.set('Không tải được đội hình đã lưu.');
       return;
@@ -528,7 +584,8 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     try {
       const blob = await this.capture();
       if (!blob) throw new Error('empty');
-      await firstValueFrom(this.service.share(blob, channelId, this.pool()?.event?.title ?? ''));
+      const title = [this.pool()?.event?.title, this.slotLabel()].filter(Boolean).join(' · ');
+      await firstValueFrom(this.service.share(blob, channelId, title));
       const name = this.channels().find((c) => c.id === channelId)?.name;
       this.shareState.set('done');
       this.shareText.set(name ? `Đã gửi vào #${name}` : 'Đã gửi');

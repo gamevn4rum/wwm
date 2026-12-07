@@ -17,6 +17,16 @@
               <strong>{{ headline() }}</strong>
               @if (startText()) { <span class="gf-when">{{ startText() }}</span> }
             </div>
+            @if (slots().length) {
+              <div class="gf-slots" role="radiogroup" aria-label="Khung giờ">
+                <span class="gf-slots-label">Khung giờ</span>
+                @for (s of slots(); track s.id) {
+                  <button type="button" class="gf-slot-btn" role="radio" [class.on]="slot() === s.id"
+                          [attr.aria-checked]="slot() === s.id" [disabled]="switchingSlot()"
+                          (click)="selectSlot(s.id)">{{ s.label }}</button>
+                }
+              </div>
+            }
             @if (!hasEvent()) {
               <input class="gf-filter" type="search" placeholder="Lọc theo tên…"
                      [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
@@ -39,6 +49,26 @@
 
           @if (hasEvent()) {
             <!-- Reserves: still draggable, for a backup plan or a late change of mind. -->
+            @if (slots().length) {
+              <!-- Có, but only for the other slot: a last resort for this one. -->
+              <button type="button" class="gf-maybe-toggle" (click)="otherSlotOpen.set(!otherSlotOpen())"
+                      [attr.aria-expanded]="otherSlotOpen()">
+                {{ otherSlotOpen() ? '▾' : '▸' }} Chỉ khung giờ khác ({{ otherSlot().length }})
+              </button>
+              @if (otherSlotOpen()) {
+                <div class="gf-chips gf-chips-maybe" cdkDropList [cdkDropListData]="poolTarget"
+                     cdkDropListSortingDisabled (cdkDropListDropped)="drop($event)">
+                  @for (m of otherSlot(); track m.key) {
+                    <div class="gf-drag" cdkDrag [cdkDragData]="m.key">
+                      <app-gvg-chip [member]="m" />
+                      <div *cdkDragPlaceholder class="gf-ph"></div>
+                    </div>
+                  } @empty {
+                    <span class="gf-empty">Không có ai.</span>
+                  }
+                </div>
+              }
+            }
             <button type="button" class="gf-maybe-toggle" (click)="unregisteredOpen.set(!unregisteredOpen())"
                     [attr.aria-expanded]="unregisteredOpen()">
               {{ unregisteredOpen() ? '▾' : '▸' }} Chưa đăng ký ({{ unregistered().length }})
@@ -139,7 +169,7 @@
                               (click)="openMenu($event, box.id, i, 'task', ph)"
                               [title]="taskPhases[ph] + ': ' + (taskAt(box.id, i, ph)?.label ?? 'Chưa giao')"
                               [attr.aria-label]="box.label + ' hàng ' + (i === 0 ? 'Leader' : i) + ' — ' + taskPhases[ph] + ': ' + (taskAt(box.id, i, ph)?.label ?? 'Chưa giao')">
-                        {{ taskAt(box.id, i, ph)?.label ?? '–' }}
+                        {{ taskAt(box.id, i, ph)?.face ?? taskAt(box.id, i, ph)?.label ?? '–' }}
                       </button>
                     }
                   </div>
@@ -197,7 +227,7 @@
         } @else {
           @for (t of menuTasks(menu); track t.id) {
             <button type="button" class="gf-menu-opt" role="menuitemradio" [class.on]="menuValue(menu) === t.id"
-                    [attr.aria-checked]="menuValue(menu) === t.id" (click)="setCell(t.id)">{{ t.label }}</button>
+                    [attr.aria-checked]="menuValue(menu) === t.id" (click)="setCell(t.id)">@if (t.face) {<span class="gf-menu-face">{{ t.face }}</span>}{{ t.label }}</button>
           }
         }
         <button type="button" class="gf-menu-opt gf-menu-clear" role="menuitemradio" [class.on]="!menuValue(menu)"
