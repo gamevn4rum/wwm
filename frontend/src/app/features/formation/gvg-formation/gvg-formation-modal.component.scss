@@ -345,8 +345,8 @@ $thu: #4f6684;
 
   &.none { background: transparent; color: #b4bcc6; border-style: dashed; border-color: #d3d9e0; }
   &[data-task='boss'] { background: rgba(181, 83, 61, 0.15); color: #8f3d2b; }
-  // Ambu is drawn as a red cross, which carries its own colour.
-  &[data-task='ambu'] { background: rgba(181, 83, 61, 0.08); font-size: 0.8rem; }
+  // Ambu is drawn as a medic's red cross.
+  &[data-task='ambu'] { background: rgba(211, 47, 47, 0.1); color: #d32f2f; font-size: 1rem; font-weight: 900; }
   &[data-task='tree'] { background: rgba(76, 140, 74, 0.18); color: #2f6b2d; }
   &[data-task='far'], &[data-task='near'] { background: rgba(79, 102, 132, 0.15); color: #3a4e68; }
   &[data-task='flex'] { color: #6e7a88; font-weight: 600; }
@@ -405,7 +405,7 @@ $thu: #4f6684;
   &.on { background: rgba(200, 145, 47, 0.2); }
 }
 .gf-menu-clear { color: #6e7a88; }
-.gf-menu-face { display: inline-block; width: 1.2rem; font-size: 0.75rem; }
+.gf-menu-face { display: inline-block; width: 1.2rem; font-size: 0.95rem; font-weight: 900; color: #d32f2f; }
 
 // Taken by Copy and Share: the rows nobody is in are dropped from the picture (and only from it —
 // they come back the moment the capture ends), and the numbers on the rest are left as they are.

@@ -104,7 +104,9 @@ const TASK: Record<TaskId, TaskOption> = {
   far: { id: 'far', label: 'Xa' },
   near: { id: 'near', label: 'Gần' },
   boss: { id: 'boss', label: 'Boss' },
-  ambu: { id: 'ambu', label: 'Ambu', face: '❌' },
+  // A medic's red cross: the glyph is plain text so the stylesheet can paint it red (an emoji
+  // would bring its own colours, and no emoji is just a red cross).
+  ambu: { id: 'ambu', label: 'Ambu', face: '✚' },
   tree: { id: 'tree', label: 'Cây' },
   flex: { id: 'flex', label: 'flex' },
 };
