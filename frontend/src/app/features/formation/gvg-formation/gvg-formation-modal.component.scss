@@ -184,20 +184,43 @@ $thu: #4f6684;
   span { font: 600 0.9rem Inter, sans-serif; color: #e6edf6; }
 }
 
+// ── Tabs ───────────────────────────────────────────────────────────────────────
+.gf-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0.6rem;
+}
+
+.gf-tab {
+  --band: #{$slate};
+  flex: 1;
+  border: 2px solid var(--band);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--band);
+  font: 700 0.95rem Inter, sans-serif;
+  letter-spacing: 0.04em;
+  padding: 0.35rem 0;
+  cursor: pointer;
+
+  &.side-cong { --band: #{$cong}; }
+  &.side-thu { --band: #{$thu}; }
+  &:hover:not(.on) { background: color-mix(in srgb, var(--band) 10%, #fff); }
+  &.on { background: var(--band); color: #fff; }
+}
+
+// ── Boxes ──────────────────────────────────────────────────────────────────────
+// One side's three boxes, stacked like the commanders' sheet: each a table whose head row names
+// the build phases (Trụ, Ngỗng, Cây) and then the task phases (Rừng, Boss 25, Boss 15).
 .gf-boxes {
-  display: grid;
-  // Three columns — 1, 2, 3 — with the Công row over the Thủ row.
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, auto);
-  // Each box as tall as its own members, so a box with one name is not stretched to its neighbour's
-  // height — in the picture that would put the empty space the trimmed rows were meant to remove
-  // back at the bottom of the box.
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   gap: 0.7rem;
 }
 
 .gf-box {
   --band: #{$slate};
+  --cols: 1.3rem minmax(0, 1fr) repeat(3, 38px) repeat(3, 54px);
   background: #fff;
   border: 2px solid var(--band);
   border-radius: 12px;
@@ -207,22 +230,13 @@ $thu: #4f6684;
   &.side-thu { --band: #{$thu}; }
 }
 
-.gf-box-head {
-  background: var(--band);
-  color: #fff;
-  font: 700 0.95rem Inter, sans-serif;
-  letter-spacing: 0.04em;
-  padding: 0.3rem 0.7rem;
-}
-
 .gf-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--cols);
   align-items: center;
-  gap: 0.4rem;
+  column-gap: 0.3rem;
   padding: 3px 6px;
   border-top: 1px solid color-mix(in srgb, var(--band) 18%, #fff);
-
-  &:first-of-type { border-top: 0; }
 
   &.leader {
     background: rgba(200, 145, 47, 0.16);
@@ -231,16 +245,52 @@ $thu: #4f6684;
   }
 }
 
+.gf-box-head {
+  background: var(--band);
+  color: #fff;
+  border-top: 0;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+
+.gf-label {
+  grid-column: 1 / span 2;
+  font: 700 0.95rem Inter, sans-serif;
+  letter-spacing: 0.04em;
+  padding-left: 0.2rem;
+}
+
+.gf-col {
+  justify-self: stretch;
+  text-align: center;
+  min-width: 0;
+}
+// Allowed to run into the column gap: "Ngỗng" is a hair wider than a phone's build column.
+.gf-box-head .gf-col {
+  font: 600 0.68rem Inter, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0.92;
+}
+// The line between "what they play" and "what they do".
+.gf-split { position: relative; margin-left: 0.25rem; }
+.gf-split::before {
+  content: '';
+  position: absolute;
+  left: calc(-0.3rem - 1px);
+  top: -4px;
+  bottom: -4px;
+  border-left: 1.5px solid color-mix(in srgb, var(--band) 30%, #fff);
+}
+.gf-box-head .gf-split::before { border-color: rgba(255, 255, 255, 0.45); }
+
 .gf-no {
-  flex: none;
-  width: 1.2rem;
   text-align: center;
   font: 600 0.75rem Inter, sans-serif;
   color: #9aa3ad;
 }
 
 .gf-slot {
-  flex: 1;
   min-width: 0;
   min-height: 34px;
   display: flex;
@@ -260,47 +310,86 @@ $thu: #4f6684;
 
 .gf-hint { padding-left: 0.7rem; font: 600 0.72rem Inter, sans-serif; color: $gold; letter-spacing: 0.04em; }
 
-// ── Task badge ─────────────────────────────────────────────────────────────────
-// The one job this member has, at the end of their row. Fixed width, so the name beside it gets
-// the same space in every row whether or not anybody has been given anything yet.
-.gf-task {
-  flex: none;
-  width: 24px;
-  height: 24px;
+// ── Plan cells ─────────────────────────────────────────────────────────────────
+.gf-cell {
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1.5px solid color-mix(in srgb, var(--band) 35%, #fff);
-  border-radius: 999px;
-  background: #fff;
-  font-size: 0.85rem;
-  line-height: 1;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   cursor: pointer;
   transition: border-color 100ms, background 100ms;
 
-  &:hover, &.open { border-color: var(--band); background: color-mix(in srgb, var(--band) 12%, #fff); }
-  // Nobody assigned: a hollow ring, quiet enough not to read as a job of its own.
-  &.none { color: #b4bcc6; border-style: dashed; font-size: 0.7rem; }
+  &:hover, &.open { border-color: var(--band); background: color-mix(in srgb, var(--band) 10%, #fff); }
 }
 
-.gf-task-menu {
+// An empty build: a hollow ring where the icon goes.
+.gf-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px dashed #b4bcc6;
+  box-sizing: border-box;
+}
+
+.gf-task {
+  font: 700 0.74rem Inter, sans-serif;
+  color: #2f3b4c;
+  background: #eef1f5;
+  white-space: nowrap;
+
+  &.none { background: transparent; color: #b4bcc6; border-style: dashed; border-color: #d3d9e0; }
+  &[data-task='boss'] { background: rgba(181, 83, 61, 0.15); color: #8f3d2b; }
+  &[data-task='ambu'] { background: rgba(200, 145, 47, 0.2); color: #7a5413; }
+  &[data-task='tree'] { background: rgba(76, 140, 74, 0.18); color: #2f6b2d; }
+  &[data-task='far'], &[data-task='near'] { background: rgba(79, 102, 132, 0.15); color: #3a4e68; }
+  &[data-task='flex'] { color: #6e7a88; font-weight: 600; }
+}
+
+// ── Cell dropdown ──────────────────────────────────────────────────────────────
+.gf-menu {
   position: fixed;
   z-index: 10001;
-  width: 132px;
+  width: 112px;
   padding: 4px;
   border: 1.5px solid $slate-dark;
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 10px 24px rgba(36, 46, 60, 0.22);
+  box-sizing: border-box;
+
+  &.gf-menu-paths { width: 196px; }
 }
 
-.gf-task-opt {
+.gf-path-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.gf-path-opt {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover { background: rgba(110, 136, 168, 0.16); }
+  &.on { background: rgba(200, 145, 47, 0.2); border-color: $gold; }
+}
+
+.gf-menu-opt {
+  display: block;
   width: 100%;
-  padding: 0.3rem 0.4rem;
+  padding: 0.3rem 0.5rem;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -312,15 +401,13 @@ $thu: #4f6684;
   &:hover { background: rgba(110, 136, 168, 0.16); }
   &.on { background: rgba(200, 145, 47, 0.2); }
 }
-
-.gf-task-face { width: 1.1rem; text-align: center; font-size: 0.95rem; color: #6e7a88; }
+.gf-menu-clear { color: #6e7a88; }
 
 // Taken by Copy and Share: the rows nobody is in are dropped from the picture (and only from it —
 // they come back the moment the capture ends), and the numbers on the rest are left as they are.
 .gf-shot.capturing .gf-row.empty { display: none; }
-// An unassigned badge is a control, not a result: hidden rather than removed, so the names in the
-// picture stay in the same column as the rows that do carry a job.
-.gf-shot.capturing .gf-task.none { visibility: hidden; }
+// An empty cell is a control, not a result: hidden rather than removed, so the columns stay put.
+.gf-shot.capturing .gf-cell.none { visibility: hidden; }
 
 // ── Footer ─────────────────────────────────────────────────────────────────────
 .gf-foot {
@@ -355,19 +442,21 @@ $thu: #4f6684;
 .gf-status { font-size: 0.8rem; color: #4f6684; }
 .gf-status.gf-err { color: #b5533d; }
 
-// Phones keep all three columns — 1, 2, 3 — and the chips inside them take two rows
-// (icons, then name; see the chip), which is what fits ~100px of width.
+// Phones: the name column gives way first; the chip there takes two rows (icons, then name).
 @media (max-width: 640px) {
   .gf-overlay { padding: 0; }
   .gf-panel { max-height: 100dvh; border-radius: 0; }
   .gf-scroll { padding: 0 0.5rem 0.6rem; }
   .gf-pool { margin: 0.5rem 0.5rem 0.4rem; max-height: 30dvh; }
-  .gf-boxes { gap: 0.4rem; }
-  .gf-box-head { font-size: 0.8rem; padding: 0.25rem 0.4rem; }
-  .gf-row { padding: 2px 3px; gap: 0.2rem; }
-  .gf-no { width: 0.8rem; font-size: 0.65rem; }
+  .gf-boxes { gap: 0.5rem; }
+  .gf-box { --cols: 0.9rem minmax(0, 1fr) repeat(3, 26px) repeat(3, 38px); }
+  .gf-row { padding: 2px 3px; column-gap: 0.15rem; }
+  .gf-label { font-size: 0.8rem; }
+  .gf-box-head .gf-col { font-size: 0.58rem; }
+  .gf-no { font-size: 0.65rem; }
   .gf-slot { border-radius: 12px; min-height: 44px; padding: 0; }
-  .gf-task { width: 20px; height: 20px; font-size: 0.72rem; }
+  .gf-cell { height: 26px; border-radius: 6px; }
+  .gf-task { font-size: 0.64rem; }
   .gf-hint { padding-left: 0.3rem; font-size: 0.65rem; }
   .gf-shot-title strong { font-size: 1.3rem; }
   .gf-filter { min-width: 0; width: 100%; }

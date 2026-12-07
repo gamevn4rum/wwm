@@ -22,23 +22,42 @@ import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { captureScale, toBlob } from '../../../core/utils/card-shot';
 import { cardFontCss } from '../../../core/utils/card-fonts';
+import { MARTIAL_PATHS, martialPathOption } from '../../../core/models/martial-path';
+import { PathIconComponent } from '../../../shared/components/path-icon/path-icon.component';
 import { GvgChipComponent } from './gvg-chip.component';
 import { GvgFormationService } from './gvg-formation.service';
 import {
+  BUILD_PHASES,
   BoxId,
   DropTarget,
   FORMATION_BOXES,
+  FormationBox,
   FormationLayout,
+  FormationPlans,
   FormationPool,
-  FormationTasks,
   PoolMember,
   SLOTS_PER_BOX,
   ShareChannel,
-  TASK_OPTIONS,
+  TASK_CHOICES,
+  TASK_PHASES,
   TaskId,
+  TaskOption,
   emptyLayout,
+  presetPlans,
   taskOption,
 } from './gvg-formation.models';
+
+type Side = FormationBox['side'];
+
+/** The open cell dropdown: which seat, which column, and where on screen to draw it. */
+interface CellMenu {
+  box: BoxId;
+  idx: number;
+  kind: 'build' | 'task';
+  phase: number;
+  x: number;
+  y: number;
+}
 
 type Busy = 'idle' | 'working' | 'done' | 'failed';
 
@@ -51,12 +70,15 @@ const ERROR_TEXT: Record<string, string> = {
 
 /**
  * "Form GvG Team": the commander drags the people who said yes (or everyone, when no match is
- * coming) into six boxes of six, saves the layout for every commander to share, and copies or posts the picture.
+ * coming) into six boxes of six — three Công, three Thủ, a tab each — gives every seat its build for
+ * Trụ / Ngỗng / Cây and its job for Rừng / Boss 25 / Boss 15, saves it for every commander to share,
+ * and copies or posts the picture of the open tab.
  */
 @Component({
   selector: 'app-gvg-formation-modal',
   standalone: true,
   imports: [
+    PathIconComponent,
     CdkDropListGroup,
     CdkDropList,
     CdkDrag,
@@ -77,21 +99,28 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   readonly closed = output<void>();
 
-  readonly boxes = FORMATION_BOXES;
-  readonly taskOptions = TASK_OPTIONS;
+  readonly sides: readonly { id: Side; label: string }[] = [
+    { id: 'cong', label: 'Công' },
+    { id: 'thu', label: 'Thủ' },
+  ];
+  readonly buildPhases = BUILD_PHASES;
+  readonly taskPhases = TASK_PHASES;
+  readonly phaseIndexes = [0, 1, 2];
+  readonly paths = MARTIAL_PATHS;
   readonly slotIndexes = Array.from({ length: SLOTS_PER_BOX }, (_, i) => i);
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly pool = signal<FormationPool | null>(null);
   readonly layout = signal<FormationLayout>(emptyLayout());
-  readonly tasks = signal<FormationTasks>({});
+  readonly plans = signal<FormationPlans>(presetPlans());
+  readonly side = signal<Side>('cong');
+  readonly boxes = computed(() => FORMATION_BOXES.filter((b) => b.side === this.side()));
   readonly filter = signal('');
   readonly unregisteredOpen = signal(false);
   readonly declinedOpen = signal(false);
   readonly hover = signal<string | null>(null);
-  /** The open task dropdown: whose it is, and where on screen to draw it. */
-  readonly taskMenu = signal<{ key: string; x: number; y: number } | null>(null);
+  readonly cellMenu = signal<CellMenu | null>(null);
   readonly note = signal<string | null>(null);
 
   readonly channels = signal<ShareChannel[]>([]);
@@ -155,7 +184,8 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   readonly shotTitle = computed(() => {
     const ev = this.pool()?.event;
-    return ev ? `Đội hình GvG · ${ev.title}` : 'Đội hình GvG';
+    const side = this.sides.find((s) => s.id === this.side())!.label;
+    return ev ? `Đội hình ${side} · ${ev.title}` : `Đội hình GvG · ${side}`;
   });
 
   async ngOnInit(): Promise<void> {
@@ -192,8 +222,8 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.taskMenu()) {
-      this.closeTaskMenu();
+    if (this.cellMenu()) {
+      this.closeMenu();
       return;
     }
     this.closed.emit();
@@ -202,14 +232,14 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   /** A press anywhere else puts the dropdown away; the badge itself stops the event. */
   @HostListener('document:pointerdown')
   onPointerDown(): void {
-    this.closeTaskMenu();
+    this.closeMenu();
   }
 
   /** The menu is pinned to the viewport, so anything that moves the badge under it — the boxes
    *  scrolling (the template calls this too), the window resizing — has to put it away. */
   @HostListener('window:resize')
   onViewportMoved(): void {
-    this.closeTaskMenu();
+    this.closeMenu();
   }
 
   memberAt(box: BoxId, idx: number): PoolMember | null {
@@ -247,7 +277,11 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     if (to.kind === 'slot') {
       const displaced = next[to.box][to.idx];
       next[to.box][to.idx] = key;
-      if (from.kind === 'slot') next[from.box][from.idx] = displaced;
+      this.fillBuilds(to.box, to.idx, key);
+      if (from.kind === 'slot') {
+        next[from.box][from.idx] = displaced;
+        if (displaced) this.fillBuilds(from.box, from.idx, displaced);
+      }
     } else if (from.kind === 'slot') {
       next[from.box][from.idx] = null;
     }
@@ -256,43 +290,61 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
 
   clear(): void {
     this.layout.set(emptyLayout());
-    this.tasks.set({});
-    this.closeTaskMenu();
+    this.plans.set(presetPlans());
+    this.closeMenu();
     this.saveText.set('');
   }
 
-  // ── Tasks ────────────────────────────────────────────────────────────────────────────────────
+  // ── Seat plans ───────────────────────────────────────────────────────────────────────────────
 
-  taskOf(key: string): TaskId | null {
-    return this.tasks()[key] ?? null;
+  buildAt(box: BoxId, idx: number, phase: number): string | null {
+    return this.plans()[box][idx].builds[phase];
   }
 
-  /** The badge face: the job's emoji, or a hollow ring for nobody-assigned-yet. */
-  taskEmoji(key: string): string {
-    return taskOption(this.taskOf(key))?.emoji ?? '○';
+  taskAt(box: BoxId, idx: number, phase: number): TaskOption | null {
+    return taskOption(this.plans()[box][idx].tasks[phase]);
   }
 
-  taskLabel(key: string): string {
-    return taskOption(this.taskOf(key))?.label ?? 'Chưa giao';
+  pathLabel(slug: string | null): string {
+    return slug ? (martialPathOption(slug)?.label ?? slug) : 'Chưa chọn';
+  }
+
+  /** What the open dropdown offers: every path for a build, the column's own jobs for a task. */
+  menuTasks(menu: CellMenu): readonly TaskOption[] {
+    return TASK_CHOICES[menu.phase];
+  }
+
+  menuValue(menu: CellMenu): string | null {
+    const plan = this.plans()[menu.box][menu.idx];
+    return menu.kind === 'build' ? plan.builds[menu.phase] : plan.tasks[menu.phase];
+  }
+
+  isMenuFor(box: BoxId, idx: number, kind: CellMenu['kind'], phase: number): boolean {
+    const m = this.cellMenu();
+    return !!m && m.box === box && m.idx === idx && m.kind === kind && m.phase === phase;
   }
 
   /**
-   * Opens the dropdown under the badge. Fixed to the viewport rather than positioned inside the
+   * Opens the dropdown under the cell. Fixed to the viewport rather than positioned inside the
    * row, because the box clips its own overflow and the boxes scroll — a menu drawn in the row
    * would be cut off at the first box edge it reached.
    */
-  openTaskMenu(ev: MouseEvent, key: string): void {
+  openMenu(ev: MouseEvent, box: BoxId, idx: number, kind: CellMenu['kind'], phase: number): void {
     ev.stopPropagation();
-    if (this.taskMenu()?.key === key) {
-      this.closeTaskMenu();
+    if (this.isMenuFor(box, idx, kind, phase)) {
+      this.closeMenu();
       return;
     }
     const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = 132;
-    const height = 4 * 30 + 8;
-    this.taskMenu.set({
-      key,
-      x: Math.min(rect.left, window.innerWidth - width - 8),
+    // A build menu is a 5-wide grid of the 15 paths plus a clear row; a task menu is a short list.
+    const width = kind === 'build' ? 196 : 112;
+    const height = kind === 'build' ? 4 * 36 + 40 : (TASK_CHOICES[phase].length + 1) * 30 + 8;
+    this.cellMenu.set({
+      box,
+      idx,
+      kind,
+      phase,
+      x: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
       y:
         rect.bottom + height > window.innerHeight
           ? Math.max(8, rect.top - height)
@@ -300,16 +352,44 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
     });
   }
 
-  closeTaskMenu(): void {
-    this.taskMenu.set(null);
+  closeMenu(): void {
+    this.cellMenu.set(null);
   }
 
-  setTask(key: string, task: TaskId | null): void {
-    const next = { ...this.tasks() };
-    if (task) next[key] = task;
-    else delete next[key];
-    this.tasks.set(next);
-    this.closeTaskMenu();
+  /** Sets the open cell to `value` (null clears it). A cleared cell stays clear — nothing refills
+   *  it until somebody new is dropped into the seat. */
+  setCell(value: string | null): void {
+    const menu = this.cellMenu();
+    if (!menu) return;
+    this.updatePlan(menu.box, menu.idx, (plan) => {
+      if (menu.kind === 'build') plan.builds[menu.phase] = value;
+      else plan.tasks[menu.phase] = value as TaskId | null;
+    });
+    this.closeMenu();
+  }
+
+  /** Fills the seat's empty builds with the member's main path; a build already there is kept. */
+  private fillBuilds(box: BoxId, idx: number, key: string): void {
+    const path = this.byKey().get(key)?.mainPath;
+    if (!path || !this.plans()[box][idx].builds.includes(null)) return;
+    this.updatePlan(box, idx, (plan) => {
+      plan.builds = plan.builds.map((b) => b ?? path);
+    });
+  }
+
+  private updatePlan(box: BoxId, idx: number, change: (plan: FormationPlans[BoxId][number]) => void): void {
+    const all = this.plans();
+    const row = all[box][idx];
+    const plan = { builds: [...row.builds], tasks: [...row.tasks] };
+    change(plan);
+    const rows = [...all[box]];
+    rows[idx] = plan;
+    this.plans.set({ ...all, [box]: rows });
+  }
+
+  selectSide(side: Side): void {
+    this.side.set(side);
+    this.closeMenu();
   }
 
   // ── Save ─────────────────────────────────────────────────────────────────────────────────────
@@ -323,7 +403,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
       await this.service.saveFormation(
         this.pool()?.event?.eventId ?? null,
         this.layout(),
-        this.tasks(),
+        this.plans(),
       );
       this.saveText.set('Đã lưu cho cả đội');
     } catch {
@@ -365,11 +445,12 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
       }
     }
     this.layout.set(layout);
-    // Only the jobs of the people who made it back in: a task map keyed by somebody no longer on
-    // the board would quietly reappear the next time they were placed.
-    this.tasks.set(
-      Object.fromEntries(Object.entries(saved.tasks).filter(([key]) => seen.has(key))),
-    );
+    // A save from before seats had plans starts from the sheet's jobs, and the people in it get
+    // their main path in every build, as if they had just been dropped in.
+    this.plans.set(saved.plans ?? presetPlans());
+    if (!saved.plans)
+      for (const box of FORMATION_BOXES)
+        layout[box.id].forEach((key, i) => key && this.fillBuilds(box.id, i, key));
 
     const when = new Intl.DateTimeFormat('vi-VN', {
       timeZone: 'Asia/Ho_Chi_Minh',
@@ -404,7 +485,7 @@ export class GvgFormationModalComponent implements OnInit, OnDestroy {
   private async capture(): Promise<Blob | null> {
     const el = document.getElementById('gvg-formation-shot');
     if (!el) return null;
-    this.closeTaskMenu();
+    this.closeMenu();
 
     // Fetched before the rows are hidden, so they are gone only while the picture is rendered.
     const fontEmbedCSS = await cardFontCss();

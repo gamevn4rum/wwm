@@ -72,35 +72,84 @@ export type DropTarget =
   | { kind: 'pool' }
   | { kind: 'slot'; box: BoxId; idx: number };
 
-/** The jobs a commander can pin on a placed member. One per member, none by default. */
-export type TaskId = 'chicken' | 'tree' | 'money' | 'fan';
+// ── Row plans: what each seat does through the match ─────────────────────────────────────────────
+
+/** The three phases a seat changes build for, then the three it is given a job in. */
+export const BUILD_PHASES = ['Trụ', 'Ngỗng', 'Cây'] as const;
+export const TASK_PHASES = ['Rừng', 'Boss 25', 'Boss 15'] as const;
+export const PHASES = 3;
+
+/** A seat's job in one phase. Rừng is "far / near / anywhere"; the bosses are "on the boss / the
+ *  ambush / the tree / anywhere". */
+export type TaskId = 'far' | 'near' | 'boss' | 'ambu' | 'tree' | 'flex';
 
 export interface TaskOption {
   id: TaskId;
-  emoji: string;
   label: string;
 }
 
-export const TASK_OPTIONS: readonly TaskOption[] = [
-  { id: 'chicken', emoji: '🐔', label: 'Gà' },
-  { id: 'tree', emoji: '🌳', label: 'Cây' },
-  { id: 'money', emoji: '💰', label: 'Tiền' },
-  { id: 'fan', emoji: '🪭', label: 'Quạt' },
+const TASK: Record<TaskId, TaskOption> = {
+  far: { id: 'far', label: 'Xa' },
+  near: { id: 'near', label: 'Gần' },
+  boss: { id: 'boss', label: 'Boss' },
+  ambu: { id: 'ambu', label: 'Ambu' },
+  tree: { id: 'tree', label: 'Cây' },
+  flex: { id: 'flex', label: 'flex' },
+};
+
+/** What each task column offers — only the values the commanders' sheet uses there. */
+export const TASK_CHOICES: readonly (readonly TaskOption[])[] = [
+  [TASK.far, TASK.near, TASK.flex],
+  [TASK.boss, TASK.ambu, TASK.tree, TASK.flex],
+  [TASK.boss, TASK.ambu, TASK.tree, TASK.flex],
 ];
 
-/** Member key → task. Keyed by member, not by slot, so the job follows a name that is moved or
- *  swapped into another box — "one per member" is what the commander assigned, not "one per seat". */
-export type FormationTasks = Record<string, TaskId>;
-
-export function taskOption(id: TaskId | null | undefined): TaskOption | null {
-  return id ? (TASK_OPTIONS.find((t) => t.id === id) ?? null) : null;
+export function taskOption(id: string | null | undefined): TaskOption | null {
+  return id && id in TASK ? TASK[id as TaskId] : null;
 }
 
-/** The shared save: who is where, what each of them is doing, and who saved it when. `inherited`
- *  means it was saved for an earlier match and is only the starting point for this one. */
+/** One seat: a martial path per build phase, a job per task phase (null = not set). The plan
+ *  belongs to the seat, not to whoever sits in it — moving a name leaves the plan where it was. */
+export interface RowPlan {
+  builds: (string | null)[];
+  tasks: (TaskId | null)[];
+}
+
+export type FormationPlans = Record<BoxId, RowPlan[]>;
+
+type Preset = [TaskId, TaskId, TaskId];
+
+/**
+ * The standing jobs, from the commanders' sheet (rows A–E): the leader takes row A, seats 1–4 take
+ * B–E, and seat 5 — which the sheet does not have — repeats E.
+ */
+const SHEET_TASKS: Record<BoxId, Preset[]> = {
+  cong1: [['far', 'ambu', 'ambu'], ['far', 'boss', 'flex'], ['far', 'boss', 'flex'], ['near', 'boss', 'flex'], ['near', 'boss', 'flex']],
+  cong2: [['flex', 'boss', 'flex'], ['flex', 'boss', 'flex'], ['flex', 'boss', 'flex'], ['flex', 'ambu', 'ambu'], ['flex', 'ambu', 'ambu']],
+  cong3: [['far', 'boss', 'flex'], ['far', 'boss', 'flex'], ['far', 'boss', 'flex'], ['near', 'ambu', 'ambu'], ['near', 'boss', 'flex']],
+  thu1: [['far', 'boss', 'boss'], ['far', 'boss', 'boss'], ['far', 'boss', 'boss'], ['near', 'boss', 'boss'], ['near', 'boss', 'boss']],
+  thu2: [['flex', 'flex', 'tree'], ['flex', 'flex', 'tree'], ['flex', 'flex', 'tree'], ['flex', 'flex', 'tree'], ['flex', 'flex', 'tree']],
+  thu3: [['far', 'boss', 'flex'], ['far', 'boss', 'flex'], ['far', 'boss', 'flex'], ['near', 'boss', 'flex'], ['near', 'boss', 'flex']],
+};
+
+export function presetPlan(box: BoxId, idx: number): RowPlan {
+  const rows = SHEET_TASKS[box];
+  return { builds: [null, null, null], tasks: [...rows[Math.min(idx, rows.length - 1)]] };
+}
+
+export function presetPlans(): FormationPlans {
+  const plans = {} as FormationPlans;
+  for (const box of FORMATION_BOXES)
+    plans[box.id] = Array.from({ length: SLOTS_PER_BOX }, (_, i) => presetPlan(box.id, i));
+  return plans;
+}
+
+/** The shared save: who is where, what each seat does, and who saved it when. `inherited` means it
+ *  was saved for an earlier match and is only the starting point for this one. `plans` is null for a
+ *  save from before seats had plans. */
 export interface SavedFormation {
   layout: FormationLayout;
-  tasks: FormationTasks;
+  plans: FormationPlans | null;
   savedBy: string;
   savedAtUtc: string;
   inherited: boolean;
@@ -109,7 +158,7 @@ export interface SavedFormation {
 /** `SavedFormation` as the API sends it, before it is checked. */
 export interface SavedFormationDto {
   boxes?: Record<string, unknown>;
-  tasks?: Record<string, unknown>;
+  plans?: Record<string, unknown>;
   savedBy: string;
   savedAtUtc: string;
   inherited?: boolean;

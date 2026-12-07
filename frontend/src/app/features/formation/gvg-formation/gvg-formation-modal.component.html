@@ -78,24 +78,39 @@
 
         <!-- Everything below scrolls: the boxes and the buttons. The pool above stays put so a
              name can be dragged in from any scroll position. -->
-        <div class="gf-scroll" (scroll)="closeTaskMenu()">
+        <div class="gf-scroll" (scroll)="closeMenu()">
         @if (note()) {
           <p class="gf-note">{{ note() }}</p>
         }
 
-        <!-- ── Boxes (this block is what Copy / Share photograph) ────────────────── -->
+        <!-- ── Công / Thủ tabs ───────────────────────────────────────────────────── -->
+        <div class="gf-tabs" role="tablist">
+          @for (s of sides; track s.id) {
+            <button type="button" role="tab" class="gf-tab" [class]="'gf-tab side-' + s.id"
+                    [class.on]="side() === s.id" [attr.aria-selected]="side() === s.id"
+                    (click)="selectSide(s.id)">{{ s.label }}</button>
+          }
+        </div>
+
+        <!-- ── Boxes of the open tab (this block is what Copy / Share photograph) ─── -->
         <section id="gvg-formation-shot" class="gf-shot">
           <div class="gf-shot-title">
             <strong>{{ shotTitle() }}</strong>
             @if (startText()) { <span>{{ startText() }}</span> }
           </div>
           <div class="gf-boxes">
-            @for (box of boxes; track box.id) {
+            @for (box of boxes(); track box.id) {
               <div class="gf-box" [class]="'gf-box side-' + box.side">
-                <div class="gf-box-head">{{ box.label }}</div>
+                <div class="gf-row gf-box-head">
+                  <span class="gf-label">{{ box.label }}</span>
+                  @for (p of buildPhases; track p) { <span class="gf-col gf-col-build">{{ p }}</span> }
+                  @for (p of taskPhases; track p; let first = $first) {
+                    <span class="gf-col gf-col-task" [class.gf-split]="first">{{ p }}</span>
+                  }
+                </div>
                 @for (i of slotIndexes; track i) {
                   <div class="gf-row" [class.leader]="i === 0" [class.empty]="!memberAt(box.id, i)">
-                    <span class="gf-no">{{ i === 0 ? '★' : i + 1 }}</span>
+                    <span class="gf-no">{{ i === 0 ? '★' : i }}</span>
                     <div class="gf-slot" [class.hover]="hover() === hoverId(box.id, i)"
                          cdkDropList [cdkDropListData]="slotTarget(box.id, i)" cdkDropListSortingDisabled
                          (cdkDropListDropped)="drop($event)"
@@ -110,13 +125,31 @@
                         <span class="gf-hint">{{ i === 0 ? 'Leader' : '' }}</span>
                       }
                     </div>
-                    @if (memberAt(box.id, i); as m) {
-                      <button type="button" class="gf-task" [class.none]="!taskOf(m.key)"
-                              [class.open]="taskMenu()?.key === m.key"
-                              (click)="openTaskMenu($event, m.key)"
-                              [title]="'Nhiệm vụ: ' + taskLabel(m.key)"
-                              [attr.aria-label]="m.name + ' — nhiệm vụ: ' + taskLabel(m.key)"
-                              [attr.aria-expanded]="taskMenu()?.key === m.key">{{ taskEmoji(m.key) }}</button>
+                    @for (ph of phaseIndexes; track ph) {
+                      <button type="button" class="gf-col gf-col-build gf-cell gf-build"
+                              [class.none]="!buildAt(box.id, i, ph)"
+                              [class.open]="isMenuFor(box.id, i, 'build', ph)"
+                              (click)="openMenu($event, box.id, i, 'build', ph)"
+                              [title]="buildPhases[ph] + ': ' + pathLabel(buildAt(box.id, i, ph))"
+                              [attr.aria-label]="box.label + ' hàng ' + (i === 0 ? 'Leader' : i) + ' — ' + buildPhases[ph] + ': ' + pathLabel(buildAt(box.id, i, ph))">
+                        @if (buildAt(box.id, i, ph); as slug) {
+                          <app-path-icon [slug]="slug" [size]="22" />
+                        } @else {
+                          <span class="gf-ring"></span>
+                        }
+                      </button>
+                    }
+                    @for (ph of phaseIndexes; track ph; let first = $first) {
+                      <button type="button" class="gf-col gf-col-task gf-cell gf-task"
+                              [class.gf-split]="first"
+                              [class.none]="!taskAt(box.id, i, ph)"
+                              [class.open]="isMenuFor(box.id, i, 'task', ph)"
+                              [attr.data-task]="taskAt(box.id, i, ph)?.id"
+                              (click)="openMenu($event, box.id, i, 'task', ph)"
+                              [title]="taskPhases[ph] + ': ' + (taskAt(box.id, i, ph)?.label ?? 'Chưa giao')"
+                              [attr.aria-label]="box.label + ' hàng ' + (i === 0 ? 'Leader' : i) + ' — ' + taskPhases[ph] + ': ' + (taskAt(box.id, i, ph)?.label ?? 'Chưa giao')">
+                        {{ taskAt(box.id, i, ph)?.label ?? '–' }}
+                      </button>
                     }
                   </div>
                 }
@@ -157,19 +190,27 @@
       }
 
     <!-- Fixed to the viewport, outside the boxes: they clip their own overflow and they scroll. -->
-    @if (taskMenu(); as menu) {
-      <div class="gf-task-menu" role="menu" [style.left.px]="menu.x" [style.top.px]="menu.y"
-           (pointerdown)="$event.stopPropagation()">
-        @for (t of taskOptions; track t.id) {
-          <button type="button" class="gf-task-opt" role="menuitemradio" [class.on]="taskOf(menu.key) === t.id"
-                  [attr.aria-checked]="taskOf(menu.key) === t.id" (click)="setTask(menu.key, t.id)">
-            <span class="gf-task-face">{{ t.emoji }}</span>{{ t.label }}
-          </button>
+    @if (cellMenu(); as menu) {
+      <div class="gf-menu" [class.gf-menu-paths]="menu.kind === 'build'" role="menu"
+           [style.left.px]="menu.x" [style.top.px]="menu.y" (pointerdown)="$event.stopPropagation()">
+        @if (menu.kind === 'build') {
+          <div class="gf-path-grid">
+            @for (p of paths; track p.value) {
+              <button type="button" class="gf-path-opt" role="menuitemradio" [title]="p.label"
+                      [class.on]="menuValue(menu) === p.value" [attr.aria-checked]="menuValue(menu) === p.value"
+                      [attr.aria-label]="p.label" (click)="setCell(p.value)">
+                <app-path-icon [slug]="p.value" [size]="26" />
+              </button>
+            }
+          </div>
+        } @else {
+          @for (t of menuTasks(menu); track t.id) {
+            <button type="button" class="gf-menu-opt" role="menuitemradio" [class.on]="menuValue(menu) === t.id"
+                    [attr.aria-checked]="menuValue(menu) === t.id" (click)="setCell(t.id)">{{ t.label }}</button>
+          }
         }
-        <button type="button" class="gf-task-opt" role="menuitemradio" [class.on]="!taskOf(menu.key)"
-                [attr.aria-checked]="!taskOf(menu.key)" (click)="setTask(menu.key, null)">
-          <span class="gf-task-face">○</span>Chưa giao
-        </button>
+        <button type="button" class="gf-menu-opt gf-menu-clear" role="menuitemradio" [class.on]="!menuValue(menu)"
+                [attr.aria-checked]="!menuValue(menu)" (click)="setCell(null)">○ Bỏ trống</button>
       </div>
     }
   </div>
