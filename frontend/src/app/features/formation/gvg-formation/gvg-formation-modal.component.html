@@ -154,7 +154,7 @@
                               [title]="buildPhases[ph] + ': ' + pathLabel(buildAt(box.id, i, ph))"
                               [attr.aria-label]="box.label + ' hàng ' + (i === 0 ? 'Leader' : i) + ' — ' + buildPhases[ph] + ': ' + pathLabel(buildAt(box.id, i, ph))">
                         @if (buildAt(box.id, i, ph); as slug) {
-                          <app-path-icon [slug]="slug" [size]="22" />
+                          <app-path-icon [slug]="slug" [size]="34" [fill]="true" />
                         } @else {
                           <span class="gf-ring"></span>
                         }

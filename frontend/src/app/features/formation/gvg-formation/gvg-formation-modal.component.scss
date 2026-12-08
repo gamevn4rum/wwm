@@ -328,6 +328,17 @@ $thu: #4f6684;
   &:hover, &.open { border-color: var(--band); background: color-mix(in srgb, var(--band) 10%, #fff); }
 }
 
+// A build cell is a square the path icon fills edge to edge.
+.gf-build {
+  height: auto;
+  aspect-ratio: 1;
+  padding: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--band) 6%, #fff);
+  border-color: color-mix(in srgb, var(--band) 18%, #fff);
+  &.none:not(:hover):not(.open) { background: transparent; border-color: transparent; }
+}
+
 // An empty build: a hollow ring where the icon goes.
 .gf-ring {
   width: 18px;
@@ -453,13 +464,14 @@ $thu: #4f6684;
   .gf-scroll { padding: 0 0.5rem 0.6rem; }
   .gf-pool { margin: 0.5rem 0.5rem 0.4rem; max-height: 30dvh; }
   .gf-boxes { gap: 0.5rem; }
-  .gf-box { --cols: 0.9rem minmax(0, 1fr) repeat(3, 26px) repeat(3, 38px); }
+  .gf-box { --cols: 0.9rem minmax(0, 1fr) repeat(3, 30px) repeat(3, 36px); }
   .gf-row { padding: 2px 3px; column-gap: 0.15rem; }
   .gf-label { font-size: 0.8rem; }
   .gf-box-head .gf-col { font-size: 0.58rem; }
   .gf-no { font-size: 0.65rem; }
   .gf-slot { border-radius: 12px; min-height: 44px; padding: 0; }
   .gf-cell { height: 26px; border-radius: 6px; }
+  .gf-build { height: auto; }
   .gf-task { font-size: 0.64rem; }
   .gf-hint { padding-left: 0.3rem; font-size: 0.65rem; }
   .gf-shot-title strong { font-size: 1.3rem; }

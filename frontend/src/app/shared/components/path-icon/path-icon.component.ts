@@ -13,31 +13,44 @@ import { martialPathIcon, martialPathOption } from '../../../core/models/martial
     @if (src() && !failed()) {
       <img
         class="pi"
+        [class.fill]="fill()"
         [src]="src()"
         [alt]="label()"
         [title]="label()"
-        [style.width.px]="size()"
-        [style.height.px]="size()"
+        [style.width.px]="fill() ? null : size()"
+        [style.height.px]="fill() ? null : size()"
         (error)="failed.set(true)"
       />
     } @else {
       <span
         class="pi ph"
         [class.empty]="!slug()"
+        [class.fill]="fill()"
         [title]="label()"
-        [style.width.px]="size()"
-        [style.height.px]="size()"
+        [style.width.px]="fill() ? null : size()"
+        [style.height.px]="fill() ? null : size()"
         [style.font-size.px]="size() * 0.42"
         >{{ text() }}</span
       >
     }
   `,
+  host: { '[class.fill]': 'fill()' },
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
       :host {
         display: inline-flex;
         flex: none;
+      }
+      :host(.fill) {
+        display: flex;
+        width: 100%;
+        height: 100%;
+      }
+      .pi.fill {
+        width: 100%;
+        height: 100%;
+        border-radius: 6px;
       }
       .pi {
         display: block;
@@ -69,6 +82,8 @@ import { martialPathIcon, martialPathOption } from '../../../core/models/martial
 export class PathIconComponent {
   readonly slug = input<string | null | undefined>(null);
   readonly size = input(22);
+  /** Fill the parent box (square-cornered) instead of drawing a fixed-size circle; size still scales the initials. */
+  readonly fill = input(false);
 
   protected readonly failed = signal(false);
 
